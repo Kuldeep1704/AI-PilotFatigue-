@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIPF Pro — Advanced Interactive Pilot Fatigue Detection System</title>
+    <meta name="description" content="Research-grade multimodal AI dashboard for pilot fatigue detection featuring a 6-layer architecture, real-time simulation, and decision explainability.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <!-- MediaPipe Face Mesh -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header glass-panel">
+            <div class="logo-area">
+                <i class="ph ph-airplane-tilt logo-icon"></i>
+                <div class="logo-text">
+                    <h1>AIPF Pro</h1>
+                    <span>Multimodal Pilot Fatigue System</span>
+                </div>
+            </div>
+            
+            <!-- Layer Pipeline Visualization (Top Bar) -->
+            <div class="pipeline-tracker" id="pipeline-tracker">
+                <div class="pipeline-step" data-layer="1">
+                    <div class="step-icon"><i class="ph ph-video-camera"></i></div>
+                    <span class="step-label">L1: Data</span>
+                </div>
+                <div class="pipeline-line"></div>
+                <div class="pipeline-step" data-layer="2">
+                    <div class="step-icon"><i class="ph ph-magic-wand"></i></div>
+                    <span class="step-label">L2: Preproc</span>
+                </div>
+                <div class="pipeline-line"></div>
+                <div class="pipeline-step" data-layer="3">
+                    <div class="step-icon"><i class="ph ph-scan"></i></div>
+                    <span class="step-label">L3: Features</span>
+                </div>
+                <div class="pipeline-line"></div>
+                <div class="pipeline-step" data-layer="4">
+                    <div class="step-icon"><i class="ph ph-arrows-merge"></i></div>
+                    <span class="step-label">L4: Fusion</span>
+                </div>
+                <div class="pipeline-line"></div>
+                <div class="pipeline-step" data-layer="5">
+                    <div class="step-icon"><i class="ph ph-brain"></i></div>
+                    <span class="step-label">L5: Classify</span>
+                </div>
+                <div class="pipeline-line"></div>
+                <div class="pipeline-step" data-layer="6">
+                    <div class="step-icon"><i class="ph ph-warning-circle"></i></div>
+                    <span class="step-label">L6: Alert</span>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <button class="btn btn-outline" id="btn-export"><i class="ph ph-download-simple"></i> Export CSV</button>
+                <button class="btn btn-primary" id="btn-toggle-sim"><i class="ph ph-play"></i> Start Sim</button>
+            </div>
+        </header>
+
+        <!-- Main Grid Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Column: Controls & Environment -->
+            <div class="panel-column left-column">
+                
+                <!-- Scenarios Mode & Data Acquisition (L1) -->
+                <section class="glass-panel styled-section" id="layer1-panel">
+                    <div class="section-header">
+                        <h2><i class="ph ph-sliders"></i> Simulation Control (L1)</h2>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Scenario Preset</label>
+                        <div class="scenario-toggles">
+                            <button class="scenario-btn active" data-preset="normal">Normal</button>
+                            <button class="scenario-btn" data-preset="night">Night</button>
+                            <button class="scenario-btn" data-preset="turbulence">Turbulence</button>
+                            <button class="scenario-btn" data-preset="extreme">Extreme</button>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Data Input Source</label>
+                        <div class="toggle-switch-wrapper">
+                            <span class="label-text">Simulated</span>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="input-source-toggle">
+                                <span class="slider"></span>
+                            </label>
+                            <span class="label-text">WebCam (Hybrid)</span>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="flex-between">Environment Lighting <span id="lighting-val" class="value-badge">100%</span></label>
+                        <input type="range" id="slider-lighting" min="0" max="100" value="100" class="styled-slider">
+                    </div>
+                    
+                    <div class="control-group">
+                        <label class="flex-between">Turbulence Intensity <span id="turbulence-val" class="value-badge">0%</span></label>
+                        <input type="range" id="slider-turbulence" min="0" max="100" value="0" class="styled-slider">
+                    </div>
+                </section>
+
+                <!-- Preprocessing (L2) -->
+                <section class="glass-panel styled-section" id="layer2-panel">
+                    <div class="section-header">
+                        <h2><i class="ph ph-faders"></i> Preprocessing (L2)</h2>
+                        <div class="tooltip-icon" title="Enhances raw inputs under extreme conditions"><i class="ph ph-info"></i></div>
+                    </div>
+                    
+                    <ul class="filter-list">
+                        <li>
+                            <div class="filter-info">
+                                <span>CLAHE Filter</span>
+                                <small>Contrast limitation</small>
+                            </div>
+                            <label class="toggle-switch small">
+                                <input type="checkbox" id="toggle-clahe" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </li>
+                        <li>
+                            <div class="filter-info">
+                                <span>Gamma Correction</span>
+                                <small>Low light boost</small>
+                            </div>
+                            <label class="toggle-switch small">
+                                <input type="checkbox" id="toggle-gamma">
+                                <span class="slider"></span>
+                            </label>
+                        </li>
+                        <li>
+                            <div class="filter-info">
+                                <span>Frame Stabilization</span>
+                                <small>Anti-turbulence</small>
+                            </div>
+                            <label class="toggle-switch small">
+                                <input type="checkbox" id="toggle-stabilize" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+
+            <!-- Center Column: Visuals & ML -->
+            <div class="panel-column center-column">
+                
+                <!-- Visual Data Feed & Features (L3) -->
+                <section class="glass-panel viz-section" id="layer3-panel">
+                    <div class="cam-feed-container" id="feed-container">
+                        <!-- Hidden Video Element for WebCam -->
+                        <video id="webcam-video" autoplay playsinline style="display:none;"></video>
+                        
+                        <!-- Synthetic Cam feed visualization / Face Mesh Canvas -->
+                        <div class="feed-overlay">
+                            <canvas id="face-landmarks-canvas"></canvas>
+                            <div class="bounding-box" id="face-box" style="display:none;">
+                                <span class="box-label">Subject 01</span>
+                            </div>
+                        </div>
+                        <div class="feed-placeholder">
+                            <i class="ph ph-user-focus"></i>
+                            <span>Simulation View Active</span>
+                        </div>
+                        <div class="feed-hud">
+                            <span class="hud-item"><i class="ph ph-eye"></i> EAR <strong id="val-ear" class="accent-text">0.32</strong></span>
+                            <span class="hud-item"><i class="ph ph-activity"></i> MAR <strong id="val-mar">0.15</strong></span>
+                            <span class="hud-item"><i class="ph ph-arrows-in-cardinal"></i> POSE <strong id="val-pose">0.02</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="feature-metrics">
+                        <div class="metric-card tooltip-trigger">
+                            <div class="metric-header">Eye Aspect Ratio</div>
+                            <div class="metric-value" id="disp-ear">0.32</div>
+                            <div class="metric-chart-mini"><canvas id="ear-sparkline"></canvas></div>
+                            <div class="tooltip-content">EAR &lt; 0.25 indicates potential microsleep or drowsiness event.</div>
+                        </div>
+                        <div class="metric-card tooltip-trigger">
+                            <div class="metric-header">Heart Rate (HRV)</div>
+                            <div class="metric-value"><span id="disp-hrv">72</span> <small>bpm</small></div>
+                            <div class="metric-chart-mini"><canvas id="hrv-sparkline"></canvas></div>
+                            <div class="tooltip-content">Elevated or erratic HRV may indicate physiological stress or fatigue onset.</div>
+                        </div>
+                        <div class="metric-card tooltip-trigger">
+                            <div class="metric-header">Electrodermal Activity</div>
+                            <div class="metric-value" id="disp-eda">1.2 <small>μS</small></div>
+                            <div class="metric-chart-mini"><canvas id="eda-sparkline"></canvas></div>
+                            <div class="tooltip-content">EDA spike indicates sudden arousal or stress. Drop indicates low alertness.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Fusion & Classification (L4 & L5) -->
+                <section class="fusion-class-wrapper">
+                    
+                    <!-- Fusion (L4) -->
+                    <div class="glass-panel module-panel" id="layer4-panel">
+                        <div class="section-header">
+                            <h2><i class="ph ph-graph"></i> Fusion Layer (L4)</h2>
+                        </div>
+                        
+                        <div class="fusion-visualizer">
+                            <div class="fusion-node vision-node">
+                                <span>Vision</span>
+                                <strong id="fusion-weight-vision">60%</strong>
+                            </div>
+                            <div class="fusion-links">
+                                <svg width="100%" height="80">
+                                    <path d="M 0 20 C 50 20, 50 40, 100 40" class="fusion-path path-vision" />
+                                    <path d="M 0 60 C 50 60, 50 40, 100 40" class="fusion-path path-physio" />
+                                </svg>
+                            </div>
+                            <div class="fusion-node combined-node">
+                                <span>Feature Vector</span>
+                                <small>18-dim array</small>
+                            </div>
+                            <div class="fusion-node physio-node">
+                                <span>Physiological</span>
+                                <strong id="fusion-weight-physio">40%</strong>
+                            </div>
+                        </div>
+
+                        <div class="control-group sm-mt">
+                            <label class="flex-between">Weight Bias: Vision vs Physio</label>
+                            <input type="range" id="slider-fusion" min="0" max="100" value="60" class="styled-slider gradient-slider">
+                        </div>
+                    </div>
+
+                    <!-- Classification (L5) -->
+                    <div class="glass-panel module-panel" id="layer5-panel">
+                        <div class="section-header">
+                            <h2><i class="ph ph-cpu"></i> Classifier (L5)</h2>
+                        </div>
+                        
+                        <div class="model-selector">
+                            <label>Active Model:</label>
+                            <select id="model-select" class="styled-select">
+                                <option value="svm">Support Vector Machine (SVM)</option>
+                                <option value="rf">Random Forest</option>
+                                <option value="lstm">LSTM (Time Series)</option>
+                            </select>
+                        </div>
+
+                        <div class="decision-explainability">
+                            <div class="confidence-gauge">
+                                <div class="gauge-circle" id="confidence-circle">
+                                    <span id="confidence-val">8%</span>
+                                    <small>Fatigue Prob.</small>
+                                </div>
+                            </div>
+                            <div class="explainability-panel">
+                                <h4>Why this prediction?</h4>
+                                <ul class="explain-list" id="explain-list">
+                                    <li class="explain-item pos"><i class="ph ph-check-circle"></i> EAR is normal (-0.2 base)</li>
+                                    <li class="explain-item pos"><i class="ph ph-check-circle"></i> HR stable (-0.1 base)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: Alert & Logs -->
+            <div class="panel-column right-column">
+                
+                <!-- Interface & Alert (L6) -->
+                <section class="alert-container glass-panel" id="layer6-panel">
+                    <div class="cockpit-alert-module status-green" id="main-alert-module">
+                        <div class="alert-pulse"></div>
+                        <div class="alert-icon">
+                            <i class="ph ph-check-circle" id="alert-icon-sym"></i>
+                        </div>
+                        <div class="alert-details">
+                            <h2 id="alert-title">SYSTEM NOMINAL</h2>
+                            <p id="alert-msg">Pilot alertness optimal. No intervention required.</p>
+                        </div>
+                    </div>
+
+                    <div class="alert-settings mt-4">
+                        <h4>Aviation Alert Settings</h4>
+                        <div class="control-group">
+                            <label class="toggle-switch-wrapper">
+                                <span>Audio Alarms</span>
+                                <label class="toggle-switch small">
+                                    <input type="checkbox" id="toggle-audio" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </label>
+                        </div>
+                        <div class="control-group">
+                            <label class="toggle-switch-wrapper">
+                                <span>Hysteresis Logic (Anti-flicker)</span>
+                                <label class="toggle-switch small">
+                                    <input type="checkbox" id="toggle-hysteresis" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="glass-panel log-section">
+                    <div class="section-header">
+                        <h2><i class="ph ph-terminal"></i> System Event Log</h2>
+                        <button class="icon-btn" id="btn-clear-logs"><i class="ph ph-trash"></i></button>
+                    </div>
+                    <div class="terminal-log" id="terminal-log">
+                        <div class="log-entry">System initialized. Awaiting simulation start...</div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/simulation.js"></script>
+    <script src="js/pipeline.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/webcam.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
